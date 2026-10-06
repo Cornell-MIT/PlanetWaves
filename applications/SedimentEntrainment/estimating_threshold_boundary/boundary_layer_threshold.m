@@ -58,7 +58,7 @@ grid on;
 
 title('Komar & Miller 1973; Figure 4 (Manohar Data)')
 
-yline(12,':k','aprox cutoff for transition from smooth to rough boundary')
+yline(12,':k','approx cutoff for transition from smooth to rough boundary')
 
 xlabel('$(d_0/D_{50})^{0.5}$','Interpreter','latex')
 ylabel('$\rho u_m^2 / ((\rho_s - \rho)gD_{50})$','Interpreter','latex')
