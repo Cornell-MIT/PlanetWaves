@@ -2,7 +2,7 @@ clc
 clear
 close all
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % This script will calculate the maximum entrainment depth for wave-driven
 % flows in Titan's lakes of varying composition over varying grain sizes
 % and densities by comparing the oscillatory Shields threshold to the Shields
@@ -13,21 +13,33 @@ close all
 % are 'constant' (boundary layer is always laminar, most conservative) or
 % 'variable', in which case the boundary layer can be smooth or rough depending
 % on the relative size of the grains. It will also report key values to the
-% console including a table for average summer and maximum wind speeds
+% console including a table for average summer, summer max, and maximum wind speeds
 % across all grain types and liquid compositions.
+%
 % MAIN PLOTS PRODUCED:
 %   (1) wind speed vs wave height for varying lake compositions (input waves)
 %   (2) entrainment depth vs wind speed
 %   (3) entrainment depth vs grain size
-%   (4) entrainment frequency as a function of depth
-%   (5) contours of entrainment depth for avg summer storms on Ontario Lacus
+%   (4) filled contours of possible lake basin bathymetries
+%   (5) entrainment frequency as a function of depth
 %   (6) wind speed histogram and associated wave heights
+%   (7) grain size versus Reynold's number
+%
+% If run with run_waves = 0, takes about a minute to run, otherwise need to
+% account for model to create waves across all wind speeds which adds time
+%
 % Author: Una Schneck (ugschneck@gmail.com)
-% Last Modified: 8/2026
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Last Modified: 11/2026
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-disp('====== RUNNING WAVE FLOW ENTRAINMENT ==================')
+% WINDS OF INTEREST
+% estimates from TAM using definition from Detelich+2026 language
+summer_daily = 0.46; % southern summer daily average
+summer_storm = 1.76; % southern summer storm average
+summer_max   = 3.75; % summer maximum
+u_max        = 4.5;  % maximum wind over all 10 model years
 
+disp('====================================== RUNNING WAVE FLOW ENTRAINMENT ======================================')
 
 run_waves = 0; % if true, will run PlanetWaves (calc_Titan_OL_waves.m), otherwise will load wave results from past run
 
@@ -61,10 +73,10 @@ grid on
 legend('show')
 
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % type of threshold
 case_types = {'constant','variable'}; % constant will assume data is laminar everywhere (~0.3 threshold) (including 'variable' in supplement)
-case_variable = case_types{1}; 
+case_variable = case_types{2}; 
 
 if strcmp(case_variable,'constant')
     disp('Using laminar boundary layer threshold everywhere')
@@ -72,14 +84,14 @@ else
     disp('Using variable boundary layer threshold that depends on if the boundary layer is turbulent or laminar')
 end
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 lake_slope = 2e-3;                                                         % slope of lake
 alpha_0 = 0;                                                               % direction of wave impacting the shoreline
 min_depth = 10^-4;                                                         % smallest depth of liquid column
 d50 = 6.35e-5:1e-5:0.1;                                                    % median grain size [fines gravel] 
 
-d = max(max(Model.bathy_map)):-lake_slope:min_depth;                       % liquid depth
+d = max(max(Model.bathy_map)):-lake_slope:min_depth;                       % liquid depth from wave model grid
 d50 = linspace(d50(1),d50(end),100);                                       % vector of median grain size
 rho_s = [800 940 1500];                                                    % sediment density [organic-ice ice organic]
 max_steepness = calculate_critical_steepness([10 20 30]);                  % deepwater waves ~1/7 (Stokes 1880, Michell 1893, Toffoli 2010), shallow waves ~1/20 (10-20 degrees, Deigaard 1989, Shaffer 1993)
@@ -91,11 +103,13 @@ org = 1; ice = 2; fluffy = 3;                                              % lab
 max_d0_shoal = [];
 
 % CALCULATE ENTRAINMENT DEPTH FOR SAND AND GRAVEL
+% This depth corresponds to the depth where the shear stress at the bed due
+% to oscillatory action of the shoaling wave exceeds threshold for motion
 for c = 1:numel(lakes)
 
     [Planet, Model, Wind, Uniflow, Etc] = initalize_model(lakes{c}, time_to_run, wind_direction, zDep, buoy_loc);
 
-    %smooth artifacts in wave model (introduces max of ~ 0.1 error)
+    % smooth artifacts in wave model (introduces max of ~ 0.1 m error)
     H0(c,:) = smooth_waves(H0(c,:));
     T(c,:) = smooth_waves(T(c,:));
     L0(c,:) = smooth_waves(L0(c,:));
@@ -113,7 +127,7 @@ for c = 1:numel(lakes)
             KS = sqrt(Cg0(c,u)./Cg_shoal);
             H_shoal = KR .* KS .* H0(c,u);
             % orbital size, velocity, breaking wave condition
-            d0_shoal = (H_shoal / 2) .* (1 ./ sinh(2*pi*d_L)); % <-- from Komar/Miller, for z = -d
+            d0_shoal = (H_shoal / 2) .* (1 ./ sinh(2*pi*d_L)); % <-- from Komar&Miller, for z = -d
             if test_speeds(u) == 0.7 || test_speeds(u) == 0.8
                 max_d0_shoal = [max_d0_shoal max(d0_shoal,[],'omitnan')];
             end
@@ -208,9 +222,6 @@ for c = 1:numel(lakes)
                 end
             end
 
-
-
-
     end
 end
 
@@ -218,16 +229,32 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% PLOT ONE: PLOT OF ENTRAINMENT DEPTH VS WIND SPEED (w LAKE COMPOSITION)
 
-icecolor = {'#42F2F7','#46ACC2','#498C8A','#4B6858'};                      % ice colors (blues)
-organicicecolor = {'#ffa5ab','#da627d','#a53860','#450920'};               % organic-ice (reds)
-organiccolor =  {'#f8ed62','#e9d700','#dab600','#a98600'};                 % organics (yellows)
 
+% Colorblind-friendly colors
+organicicecolor = {'#D55E00','#CC79A7','#882255','#AA4499'};
+icecolor        = {'#0072B2','#56B4E9','#009E73','#332288'};
+organiccolor    = {'#E69F00','#F0E442','#A6761D','#666666'};
+% Marker shapes for lakes
+symbols         = {'o','^','v','square'};
 
 figure('Name','u vs entrainment depth')
 hold on
-xline(0.39,'-','summer daily average','LabelHorizontalAlignment','left','LineWidth',4,'Color','k','HandleVisibility','off','LabelVerticalAlignment','middle','FontSize',20)
-xline(1.42,'-','summer storm average','LabelHorizontalAlignment','left','LineWidth',4,'Color','k','HandleVisibility','off','LabelVerticalAlignment','middle','FontSize',20)
-xline(4.05,'-','summer maximum','LabelHorizontalAlignment','left','LineWidth',4,'Color','k','HandleVisibility','off','LabelVerticalAlignment','middle','FontSize',20)
+
+xline(summer_daily,'-','summer daily average',...
+    'LabelHorizontalAlignment','left','LineWidth',3,...
+    'Color','k','HandleVisibility','off',...
+    'LabelVerticalAlignment','middle','FontSize',16)
+
+xline(summer_storm,'-','summer storm average',...
+    'LabelHorizontalAlignment','left','LineWidth',3,...
+    'Color','k','HandleVisibility','off',...
+    'LabelVerticalAlignment','middle','FontSize',16)
+
+xline(3.7,'-','summer maximum',...
+    'LabelHorizontalAlignment','left','LineWidth',3,...
+    'Color','k','HandleVisibility','off',...
+    'LabelVerticalAlignment','middle','FontSize',16)
+
 for s = 1:numel(rho_s)
 
     if s == 1
@@ -241,39 +268,59 @@ for s = 1:numel(rho_s)
     for c = 1:numel(lakes)
 
         depth_entrain_sand = d_crash{s,c}(:,1);
-        depth_entrain_sand(depth_entrain_sand==-999) = NaN;
+        depth_entrain_sand(depth_entrain_sand == -999) = NaN;
+
         depth_entrain_grav = d_crash{s,c}(:,end);
-        depth_entrain_grav(depth_entrain_grav==-999) = NaN;
+        depth_entrain_grav(depth_entrain_grav == -999) = NaN;
 
         compare_sand{s}(c,:) = depth_entrain_sand;
         compare_grav{s}(c,:) = depth_entrain_grav;
-        
-        plot(test_speeds,depth_entrain_sand,':','Color',mycolor{c},'LineWidth',4,'MarkerFaceColor',mycolor{c},'DisplayName',[lakes{c} ' sand (rho = ' num2str(rho_s(s)) ')'])
-        plot(test_speeds,depth_entrain_grav,'-','Color',mycolor{c},'LineWidth',4,'MarkerFaceColor',mycolor{c},'DisplayName',[lakes{c} ' gravel(rho = ' num2str(rho_s(s)) ')'])
+
+        % Select marker
+        mysymb = symbols{mod(c-1,numel(symbols))+1};
+
+        % Sand: dotted line
+        plot(test_speeds,depth_entrain_sand,...
+            [':',mysymb],...
+            'MarkerSize',5,...
+            'Color',mycolor{c},...
+            'LineWidth',2.5,...
+            'MarkerFaceColor','none',...
+            'DisplayName',[lakes{c} ' sand (rho = ' num2str(rho_s(s)) ')'])
+
+        % Gravel: solid line
+        plot(test_speeds,depth_entrain_grav,...
+            ['-',mysymb],...
+            'MarkerSize',5,...
+            'Color',mycolor{c},...
+            'LineWidth',2.5,...
+            'MarkerFaceColor',mycolor{c},...
+            'DisplayName',[lakes{c} ' gravel (rho = ' num2str(rho_s(s)) ')'])
+
     end
-
-    legend('show','Location','best')
-    grid on;
-    xlabel('Wind speed [m/s]')
-    ylabel('Maximum entrainment depth [m]')
-    xlim([0 4.5])
-
 end
 
-box on;
+legend('show','Location','best')
+grid on
+box on
+
+xlabel('Wind speed [m/s]')
+ylabel('Maximum entrainment depth [m]')
+xlim([0 4.5])
+
 ax = gca;
 ax.FontSize = 16;
 
-u_avgsummer = 1.42;
-u_max = 4.5;
-[~, idx_summer] = min(abs(test_speeds - u_avgsummer));
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Show some interesting values to console 
+
+[~, idx_summer] = min(abs(test_speeds - summer_storm));
 [~, idx_max]    = min(abs(test_speeds - u_max));
+[~, idx_summer_max] = min(abs(test_speeds - summer_max));
 grain_labels = {'organic-ice', 'ice', 'organic'};
 
 disp('============================================================================')
-
-% Average summer velocity
-fprintf('\nEntrainment depth at %.2f m/s\n', test_speeds(idx_summer));
+fprintf('\nEntrainment depth at %.2f m/s (average southern storm)\n', test_speeds(idx_summer)); % average southern summer storm
 
 % MAKE TABLE FOR SAND
 fprintf('\nSAND (m)\n');
@@ -282,17 +329,13 @@ for s = 1:numel(rho_s)
     fprintf('%15s', grain_labels{s});
 end
 fprintf('\n');
-
 fprintf('%s\n', repmat('-', 1, 20 + 15*numel(rho_s)));
-
 for c = 1:numel(lakes)
     fprintf('%-20s', lakes{c});
-
     for s = 1:numel(rho_s)
         sand_depth = compare_sand{s}(c, idx_summer);
         fprintf('%15.3f', sand_depth);
     end
-
     fprintf('\n');
 end
 
@@ -303,22 +346,18 @@ for s = 1:numel(rho_s)
     fprintf('%15s', grain_labels{s});
 end
 fprintf('\n');
-
 fprintf('%s\n', repmat('-', 1, 20 + 15*numel(rho_s)));
-
 for c = 1:numel(lakes)
     fprintf('%-20s', lakes{c});
-
     for s = 1:numel(rho_s)
         grav_depth = compare_grav{s}(c, idx_summer);
         fprintf('%15.3f', grav_depth);
     end
-
     fprintf('\n');
 end
-
 disp('============================================================================')
-fprintf('\n\nEntrainment depth at %.2f m/s\n', test_speeds(idx_max));
+disp('============================================================================')
+fprintf('\n\nEntrainment depth at %.2f m/s (maximum summer storm)\n', summer_max); % southern storm maximum's extrainment depth
 
 % MAKE SAND TABLE
 fprintf('\nSAND (m)\n');
@@ -327,17 +366,13 @@ for s = 1:numel(rho_s)
     fprintf('%15s', grain_labels{s});
 end
 fprintf('\n');
-
 fprintf('%s\n', repmat('-', 1, 20 + 15*numel(rho_s)));
-
 for c = 1:numel(lakes)
     fprintf('%-20s', lakes{c});
-
     for s = 1:numel(rho_s)
-        sand_depth = compare_sand{s}(c, idx_max);
+        sand_depth = compare_sand{s}(c, idx_summer_max);
         fprintf('%15.3f', sand_depth);
     end
-
     fprintf('\n');
 end
 
@@ -355,20 +390,58 @@ for c = 1:numel(lakes)
     fprintf('%-20s', lakes{c});
 
     for s = 1:numel(rho_s)
-        grav_depth = compare_grav{s}(c, idx_max);
+        grav_depth = compare_grav{s}(c, idx_summer_max);
         fprintf('%15.3f', grav_depth);
     end
 
     fprintf('\n');
 end
 disp('============================================================================')
+disp('============================================================================')
+fprintf('\n\nEntrainment depth at %.2f m/s\n (maximum modeled winds over 10 Titan years)', test_speeds(idx_max)); % maximum wind's entrainment depth
 
+% MAKE SAND TABLE
+fprintf('\nSAND (m)\n');
+fprintf('%-20s', 'Lake');
+for s = 1:numel(rho_s)
+    fprintf('%15s', grain_labels{s});
+end
+fprintf('\n');
+fprintf('%s\n', repmat('-', 1, 20 + 15*numel(rho_s)));
+for c = 1:numel(lakes)
+    fprintf('%-20s', lakes{c});
+    for s = 1:numel(rho_s)
+        sand_depth = compare_sand{s}(c, idx_max);
+        fprintf('%15.3f', sand_depth);
+    end
+    fprintf('\n');
+end
+
+% MAKE GRAVEL TABLE
+fprintf('\nGRAVEL (m)\n');
+fprintf('%-20s', 'Lake');
+for s = 1:numel(rho_s)
+    fprintf('%15s', grain_labels{s});
+end
+fprintf('\n');
+fprintf('%s\n', repmat('-', 1, 20 + 15*numel(rho_s)));
+for c = 1:numel(lakes)
+    fprintf('%-20s', lakes{c});
+    for s = 1:numel(rho_s)
+        grav_depth = compare_grav{s}(c, idx_max);
+        fprintf('%15.3f', grav_depth);
+    end
+    fprintf('\n');
+end
+disp('============================================================================')
+disp('============================================================================')
 avg_sand_diff = mean(compare_sand{2}(2,:)-compare_sand{2}(3,:),'omitnan');
 avg_grav_diff = mean(compare_grav{2}(2,:)-compare_grav{2}(3,:),'omitnan');
 std_sand_diff = std(compare_sand{2}(2,:)-compare_sand{2}(3,:),'omitnan');
 std_grav_diff = std(compare_grav{2}(2,:)-compare_grav{2}(3,:),'omitnan');
 fprintf('Average difference between depth of entrainment over varying surface winds:\n\t%f %c %f m (sand)\n\t%f %c %f (gravel)\n',avg_sand_diff,char(177),std_sand_diff,avg_grav_diff,char(177),std_grav_diff)
-
+disp('============================================================================')
+disp('============================================================================')
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% PLOT TWO: ENTRAINMENT DEPTH VS GRAIN SIZE (w LAKE COMPOSITION)
@@ -392,7 +465,7 @@ set(gca,'XScale','log')
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 % PLOT 3: ENTRAINMENT DEPTH FOR SMALL ICE GRAINS IN ONTARIO LACUS
-[~,summer_avg] = min(abs(test_speeds - 1.42)); % use summer wind average (~1.42 m/s)
+[~,summer_avg] = min(abs(test_speeds - summer_storm)); % use summer wind average (~1.8 m/s)
 ice_entrain_summer_average = d_crash{ice,2}(summer_avg,1);
 map_entrainment_depth_in_Ontario_Lacus(ice_entrain_summer_average)
 
@@ -436,9 +509,9 @@ ylabel('Minimum entrainment depth [m]', 'Interpreter', 'latex', 'FontSize',25)
 xlabel('Fraction of time (\%)','Interpreter','latex','FontSize',25)
 set(gca,'XScale','log')
 xlim([10^-2 200])
-ylim([0 11])
+ylim([0 1])
 set(gca,'YDir','reverse')
-yline(ice_entrain_summer_average,'-','summer storm average (u$_{10}$ = 1.42 m/s)','Color',[0.5 0.5 0.5],'LineWidth',2,'HandleVisibility','off','Interpreter','latex')
+yline(ice_entrain_summer_average,'-',sprintf('summer storm average (u$_{10}$ = %0.2f m/s)',summer_storm),'Color',[0.5 0.5 0.5],'LineWidth',2,'HandleVisibility','off','Interpreter','latex')
 ax = gca;
 ax.FontSize = 20; 
 
@@ -455,7 +528,7 @@ for wind_climate = 1:2                                                     % fir
     end
 
     % make wind speed bins 
-    bin_size = 0.1; % m/s
+    bin_size = 0.1;                                                         % m/s
     edges_hist = 0.0:bin_size:max(wind)+bin_size;                           % edge of bins for histcount 
     [counts, ~] = histcounts(wind, edges_hist);                             % count up number of occurences within each bin
     
@@ -500,12 +573,12 @@ box on;
 legend('show','Location','best','Interpreter','latex')
 hold off
 
-disp('===========')
+disp('============================================================================')
 fprintf('Sand time at 1-m depth: %f (all) -- %f (southern summer) percent of time\n',time_at_1m_sand)
 fprintf('Cobble time at 1-m depth: %f (all) -- %f (southern summer) percent of time\n',time_at_1m_grav)
 fprintf('Sand time at %0.1f-m depth: %f (all) -- %f (southern summer) percent of time\n',ice_entrain_summer_average,time_at_avgsum_sand)
 fprintf('Cobble time at %0.1f-m depth: %f (all) -- %f (southern summer) percent of time\n',ice_entrain_summer_average,time_at_avgsum_grav)
-disp('===========')
+disp('============================================================================')
 
 figure('Name','Wind climate and waves reference')
 % wind speed histogram
@@ -545,41 +618,43 @@ ax = gca;
 ax.FontSize = 20; 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% close all
-% % PLOT 5: Boundary Layer Reynold's Number (Fig 6 Komar & Miller 1973)
-% 
-% speed_color = winter(numel(test_speeds));
-% figure('Name','D vs Re')
-% hold on
-% yline(100)
-% for s = 2%1:numel(rho_s)
-% 
-%     if s == 1
-%         mycolor = organicicecolor;
-%     elseif s == 2
-%         mycolor = icecolor;
-%     elseif s == 3
-%         mycolor = organiccolor;
-%     end
-% 
-%     for c = 2%1:numel(lakes)
-% 
-%         for u = 1:numel(test_speeds)
-%             RE_waves = boundary_layer_RE{s, c}(u, :);
-%             plot(d50,RE_waves,'Color',speed_color(u,:));
-%         end
-% 
-%     end
-% 
-% end
-% xlabel('D50')
-% ylabel('Re = u_mD/v')
-% set(gca,'YScale','log')
-% set(gca,'XScale','log')
+% PLOT 5: Boundary Layer Reynold's Number (Fig 6 Komar&Miller)
 
+speed_color = winter(numel(test_speeds));
+figure('Name','D vs Re')
+hold on
+yline(100)
+for s = 2%1:numel(rho_s)
 
-function crit_steepness = calculate_critical_steepness(breaking_angle_deg)
+    if s == 1
+        mycolor = organicicecolor;
+    elseif s == 2
+        mycolor = icecolor;
+    elseif s == 3
+        mycolor = organiccolor;
+    end
 
-    crit_steepness = tan(deg2rad(breaking_angle_deg))./pi; 
+    for c = 2%1:numel(lakes)
+
+        for u = 1:numel(test_speeds)
+            RE_waves = boundary_layer_RE{s, c}(u, :);
+            plot(d50,RE_waves,'Color',speed_color(u,:));
+        end
+
+    end
 
 end
+xlabel('D50')
+ylabel('Re = u_mD/v')
+set(gca,'YScale','log')
+set(gca,'XScale','log')
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function crit_steepness = calculate_critical_steepness(breaking_angle_deg)
+    crit_steepness = tan(deg2rad(breaking_angle_deg))./pi; 
+end
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% References:
+% (1) Detelich+2026 = Detelich et al., (2026) "Modeling the Seasonality of Wind-Driven Hydrocarbon Waves in Titan's Polar Lakes" Journal of Geophysical Research: Planets
+% (2) Komar&Miller  = Komar & Miller, (1973) "The Threshold of Sediment Movement Under Oscillatory Water Waves" Journal of Sedimentary Research

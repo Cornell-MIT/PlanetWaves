@@ -56,7 +56,7 @@ grid on;
 %plot(data.x,lam2,'--k')
 %plot(data.x,all_fit,':k')
 
-title('Komar & Miller 1973; Figure 4 (Manohar Data)')
+%title('Komar & Miller 1973; Figure 4 (Manohar Data)')
 
 yline(12,':k','approx cutoff for transition from smooth to rough boundary')
 

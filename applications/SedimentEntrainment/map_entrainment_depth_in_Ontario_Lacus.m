@@ -3,19 +3,21 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
 % This function assumes two bathymetric slopes based on section A and L in 
 % Hayes+2010 1 to 2e-3. The bathymetry is assumed to have a constant slope at all points
 % where depth is given by the largest fetch for given slope.
+% Author: Una Schneck (ugschneck@gmail.com)
+% Last Modified: 11/2026
 % INPUTS
-%      entrain_depth_m = depth sediment is predicted to begin to entrain [m] (e.g., sand entrains to a depth of 6 m for 1.42 m/s)
+%      entrain_depth_m = depth sediment is predicted to begin to entrain [m] (e.g., sand entrains to a depth of 12.0 m for waves produced 1.8 m/s winds)
 % OUTPUTS
-% no variables are output but two files are created and one figure is plotted by default
-%       Figure (1)    = Ontario Lacus shoreline with entrainment contours for range of slopes [deg]
+% no variables are output but two files are created and two figure is plotted by default
+%       Figure (1)    = Ontario Lacus shoreline with entrainment contours for range of slopes and the altimeter track [deg]
 %       A_basin.csv   = (Lon,Lat) contours for slope from section A in Hayes+2010 for mapping back 
-%                        into ArcGIS on RADAR images
+%                        into ArcGIS on RADAR images (see README for ArcGIS implementation)
 %       L_basin.csv   = (Lon,Lat) contours for slope from section L in Hayes+2010 for mapping back 
-%                        into ArcGIS on RADAR images
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%    
-    make_plot = 0; % make additional figures to check on conversion between 
-                   % deg and meters for troubleshooting (can be left off if not debugging)
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                        into ArcGIS on RADAR images (see README for ArcGIS implementation)
+%       Figure (2)    = Filled contour plot for A, L basins
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%    
+    make_plot = 0; % make additional figures can be left off without affecting downstream calculations
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % (2) Get mapped Ontario Lacus shoreline [deg] -> [m]
     addpath(fullfile('..','..','data/Titan/TitanLakes/shoreline'))
     load('ontariolacus_shoreline.mat','lati','lon')
@@ -30,24 +32,25 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
     % deg -> m
     [x_shore, y_shore, distances,ref_pt] = titan_geodesic_distances(lat_shore,lon_shore);
     
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % (3) Create synthetic bathymetries for possible slopes
     used_saved_data = true; % false if dont want to run bathtub function to make new bathymetry each time
     
-    A_slope = 2e-3; % section A from altimeter Hayes2010
-    L_slope = 1e-3; % section L from altimeter Hayes2010
+    A_slope = 2e-3; % section A from altimeter Hayes+2010
+    L_slope = 1e-3; % section L from altimeter Hayes+2010
     
     % saved data to make this run faster but can run functions otherwise
     if used_saved_data
         addpath(fullfile('..','..','data/Titan/TitanLakes/Bathymetries/bathtub_bathy')) % contains function to make synthetic bathymetry assuming an arbitrary slope
         [A_Xmesh,A_Ymesh,A_zDep] = make_bathtub_lake(A_slope,[x_shore y_shore]);
         [L_Xmesh,L_Ymesh,L_zDep] = make_bathtub_lake(L_slope,[x_shore y_shore]);
+        
     else
         load('past_runs/A_slope.mat','A_Xmesh','A_Ymesh','A_zDep')
         load('past_runs/L_slope.mat','L_Xmesh','L_Ymesh','L_zDep')
     end
     
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % (5) Get path for altimetry taking during T49 at Ontario Lacus [deg] -> [m]
     addpath(fullfile('..','..','data/Titan/TitanLakes/altimeter_pass'))
     burst_data = readtable('T49_OL.xls');
@@ -59,7 +62,7 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
     % deg -> m
     [x_49,y_49,~] = titan_geodesic_distances(y_path,x_path,ref_pt);
     
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % (6) Plot shoreline, assumed bathymetry, and T49 altimetry pass
     if make_plot
         figure('Name','Bathymetry of Ontario Lacus with T49 burst footprint');
@@ -78,7 +81,7 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
         colorbar
         title(sprintf('L slope = %.1e',L_slope))
     end
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % (7) Plot entrainment depth in assumed bathymetry
     if make_plot
         figure('Name','Sand Entrainment in Ontario Lacus');
@@ -91,7 +94,7 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
         set(gca,'YTickLabel',[])
         plot(x_49,y_49,'-r','LineWidth',2)
     end
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % (8) Retrieve coordinates for entrained sand to map back onto RADAR image
     
     % get coordinates for sand entrainment in both basins
@@ -116,12 +119,53 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
     L_basin = [L_lon' L_lat'];
     
     % write into CSV to plot in ArcGIS
-    % writematrix(A_basin,'A_basin.csv','Delimiter',',')
-    % writematrix(L_basin,'L_basin.csv','Delimiter',',')
+    writematrix(A_basin,'A_basin.csv','Delimiter',',')
+    writematrix(L_basin,'L_basin.csv','Delimiter',',')
     
     
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    subplot(1,2,1)
+    contourf((A_Xmesh - min(A_Xmesh(:)))./1000,(A_Ymesh- min(A_Ymesh(:)))./1000,A_zDep)
+    colormap(flipud(abyss))
+    cb = colorbar;
+    clim([0 70])
+    cb.Label.String = 'Depth (m)';
+    cb.Label.Rotation = 270;
+    axis equal
+    xlabel('Easting (km)','Interpreter','latex')
+    ylabel('Northing (km)','Interpreter','latex')
+    title('Location A (Slope = $2 \times 10^{-3}$)','Interpreter','latex','FontSize',20)
+    subplot(1,2,2)
+    contourf((L_Xmesh - min(L_Xmesh(:)))./1000,(L_Ymesh- min(L_Ymesh(:)))./1000,L_zDep)
+    colormap(flipud(abyss))
+    cb = colorbar;
+    clim([0 40])
+    axis equal
+    cb.Label.String = 'Depth (m)';
+    cb.Label.Rotation = 270;
+    xlabel('Easting (km)','Interpreter','latex')
+    ylabel('Northing (km)','Interpreter','latex')
+    title('Location L (Slope = $10^{-3}$)','Interpreter','latex','FontSize',20)
+
+    % improve plot apperance globally
+    figs = findall(0,'Type','figure');
+    for f = 1:length(figs)
+        ax = findall(figs(f),'Type','axes');
+        for a_loop = 1:length(ax)
+            ax(a_loop).FontName = 'CMU Serif';
+            ax(a_loop).FontSize = 12;
+            ax(a_loop).FontWeight = 'normal';
+            ax(a_loop).TickLabelInterpreter = 'latex';
+            ax(a_loop).XLabel.FontSize = 14;
+            ax(a_loop).YLabel.FontSize = 14;
+            ax(a_loop).TickDir = 'out';
+            ax(a_loop).Box = 'off';
+            ax(a_loop).Layer = 'top';
+        end
+    end
+
+ 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     function [x, y, distances, ref_point] = titan_geodesic_distances(lat_deg, lon_deg, ref_point)
     % Computes UTM-like coordinates and distances on Titan
     %   INPUT:
@@ -278,3 +322,11 @@ function map_entrainment_depth_in_Ontario_Lacus(entrain_depth_m)
     end
 
 end
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% References:
+% Hayes+2010  = Hayes et al., (2010) "Bathymetry and absorptivity of Titan's Ontario Lacus" Journal of Geophysical Research
+% Zebker+2009 = Zebker et al., (2009) "Size and Shape of Saturn's Moon Titan" Science
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

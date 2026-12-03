@@ -250,6 +250,17 @@ elseif strcmp(planet_name,'Lake-Titicaca')
     Planet.kgmolwt          = N2_atm_kgmolwt;                                         % gram molecular weight [Kgm/mol] (N2)
     Planet.rhoa             = ideal_gas_law(Planet);
     Planet.nua              = vapor_N2_dyn_viscosity_288K/Planet.rhoa;
+elseif strcmp(planet_name,'Titan-Saraswati-cold')
+    % high altitude lake on Earth
+    Planet.rho_liquid       = 670;                                                    % Birch+2023 [kg/m3]                               
+    Planet.nu_liquid        = 3e-7;                                                   % Birch+2023 [m2/s]              
+    Planet.gravity          = 1.352;                                                  % Titan gravity
+    Planet.surface_temp     = 92;                                                     % ~avg Titan surface temp
+    Planet.surface_press    = 1.5*ATM_2_PASCAL;                                       % ~avg Titan surface pressure
+    Planet.surface_tension  = 0.032766;                                               % using TITANPOOL value for Ontario Lacus, but there is no equivalent value for surface tension for density of 670 so a bit of a fudge factor here to be equivalent with Sam's rivers
+    Planet.kgmolwt          = N2_atm_kgmolwt;                                         % (N2)
+    Planet.rhoa             = ideal_gas_law(Planet);                                  % Atm density from ideal gas [kg/m3] (compare to 0.005 g/cm3 in Hayes+2013, Table 1) 
+    Planet.nua              = vapor_N2_dyn_viscosity_92K/Planet.rhoa;                 % N2 vapor (kinematic) viscosity [m2/s]
 else
     error('%s not part of default list: %s',planet_name)
 end

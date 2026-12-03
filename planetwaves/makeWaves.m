@@ -212,11 +212,17 @@ for ii = 1:model.LatDim
        if D(ii,jj) > 0
            wn(jj,ii,:) = wavekgt(f,D(ii,jj),planet.gravity,planet.surface_tension,planet.rho_liquid,1e-2);                   % wave number (using linear wave dispersion)
            nnn(jj,ii,:) = model.tune_n;                                                                                      % Power n of Sds on the degree of saturation [eqn. 15, Donelan+2012, eqn. 5, Donelan+2001] 1.2 + 1.3*(abs(2 - (1+3*(wn(jm,jn,:)./kcgn).^2)./(1+(wn(jm,jn,:)./kcgn).^2)).^2.0)
-           ann(jj,ii,:) = 0.04 + 41.96*(abs(2 - (1+3*(wn(jj,ii,:)./kcga).^2)./(1+(wn(jj,ii,:)./kcga).^2)).^4.0);             % Power of Sds
-       else
+           ann(jj,ii,:) = 42;%0.04 + 41.96*(abs(2 - (1+3*(wn(jj,ii,:)./kcga).^2)./(1+(wn(jj,ii,:)./kcga).^2)).^4.0);             % Power of Sds
+           depth_dependance = wn(jj,ii,:)*D(ii,jj);
+           if depth_dependance > 20
+                depth_dependance = 20;
+           end
+           kD(jj,ii,:) = depth_dependance;
+       else 
            wn(jj,ii,:) = NaN(model.Fdim,1);
            nnn(jj,ii,:) = NaN(model.Fdim,1);
            ann(jj,ii,:) = NaN(model.Fdim,1);
+           kD(jj,ii,:) = NaN(model.Fdim,1);
        end
    end
 end
@@ -226,7 +232,7 @@ end
 wn = repmat(wn,[1 1 1 model.Dirdim]);
 nnn = repmat(nnn,[1 1 1 model.Dirdim]);
 ann = repmat(ann,[1 1 1 model.Dirdim]);
-
+kD = repmat(kD,[1 1 1 model.Dirdim]);
 % if Etc.showplots
 % 
 %     surf_extrema(wn,'wn',model,'tallest')
@@ -245,7 +251,7 @@ ann = repmat(ann,[1 1 1 model.Dirdim]);
 % end
 
 % conversions for nnn?
-nnn = (2.53/2.5).*nnn;
+%nnn = (2.53/2.5).*nnn;
 nnninv = 1./nnn;
 % reshape the matrix by repeating over the angle dimension p (dimensions of [n m o p])
 D = repmat(D',[1 1 model.Fdim model.Dirdim]);                                                                                % 2D matrix of depths repeated in the frequency and direction dimension (D(x,y,i,j) = D(x,y) for all i and j)
@@ -269,7 +275,7 @@ c(D<=0) = 0;                                                                    
 % end
 
 Cg = zeros(size(c));                                                                                                                                                                                                 % initialize group speed
-Cg(D>0) = c(D>0)./2.*(1 + 2*wn(D>0).*D(D>0)./sinh(2*wn(D>0).*D(D>0)) + 2*planet.surface_tension.*wn(D>0)./planet.rho_liquid./(planet.gravity./wn(D>0) ...
+Cg(D>0) = c(D>0)./2.*(1 + 2*wn(D>0).*D(D>0)./sinh(2*kD(D>0)) + 2*planet.surface_tension.*wn(D>0)./planet.rho_liquid./(planet.gravity./wn(D>0) ...
     + planet.surface_tension.*wn(D>0)./planet.rho_liquid));        % Group velocity for all waves (Kinsman)
 
 if nargout > 4
@@ -505,7 +511,7 @@ for t = 1:model.num_time_steps                                                  
        Sdt = model.tune_Sdt_fac*sqrt(rhorat).*Sdt.*wn;                                                                                                              % eqn 20, Donelan+2012
        %-- Sbf -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
        Sbf = zeros(model.LonDim,model.LatDim,model.Fdim,model.Dirdim);
-       Sbf(D>0) = model.tune_Sbf_fac*wn(D>0)./sinh(2*wn(D>0).*D(D>0));                                                                                              % eqn. 22, Donelan+2012
+       Sbf(D>0) = model.tune_Sbf_fac*wn(D>0)./sinh(2*kD(D>0));                                                                                              % eqn. 22, Donelan+2012
 % -- Sds ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
        Sds = zeros(size(Sin));
        Sds(D>0)=abs(ann(D>0)*2*pi.*f(D>0).*(1+model.tune_mss_fac*short(D>0)).^2.*(wn(D>0).^4.*E(D>0)).^(nnn(D>0)));                              % LH p 712. vol 1 [eqn. 17, Donelan+2012]
@@ -529,7 +535,7 @@ for t = 1:model.num_time_steps                                                  
 % -- Sds_wc ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
        % Integrate source functions
        Sds_wc = Sds;                                                                                                                             % Keep white-capping (wc) only dissipation for calculating snl growth.
-       Sds(D>0) = coth(model.tune_cotharg*wn(D>0).*D(D>0)).*Sds(D>0); 
+       Sds(D>0) = coth(model.tune_cotharg*kD(D>0)).*Sds(D>0); 
        Sds(D>0) = Sds(D>0) + Sdt(D>0) + Sbf(D>0) + 4*planet.nu_liquid *wn(D>0).^2;                                                             % Add viscous, turbulent and plunging dissipation after calculation of Snl
        if Etc.showplots 
             plot_Sds_full = Sds;
@@ -566,7 +572,7 @@ for t = 1:model.num_time_steps                                                  
        E1(:,:,ol,:) = E1(:,:,ol,:) + newdelt*Snl(:,:,ol,:);                                                                    % eqn. B3, Donelan 2012 (time discretizaton solution for variance spectrum at next time step)
 
        cath = ones(size(Sds));                                                                                                 % horizontal-to-vertical orbital velocity enhancement which leads to more rapid dissipation in shoaling waves relative to deep water spilling breakers
-       cath(D>0) = coth(0.2*wn(D>0).*D(D>0));                                                                                  % limits the breaker height to depth of shoaling wave ratio [eqn. 17, Donelan 2012 (but A2 = 42 not 0.2?)  (should this 0.2 = Model.cotharg?)
+       cath(D>0) = coth(model.tune_cotharg*kD(D>0));                                                                                  % limits the breaker height to depth of shoaling wave ratio [eqn. 17, Donelan 2012 (but A2 = 42 not 0.2?)  (should this 0.2 = Model.cotharg?)
        
        E2(:,:,:,:) = zeros(model.LonDim,model.LatDim,model.Fdim,model.Dirdim);
        fij = find((Sin(:,:,:,:) - 4*planet.nu_liquid*wn(:,:,:,:).^2 - Sdt(:,:,:,:) - Sbf(:,:,:,:)) > 0);                       % finds terms where input > dissipation
@@ -682,7 +688,7 @@ for t = 1:model.num_time_steps                                                  
        % integrate spectrum to find mean slope                                                                                                                         
         ms = sum(dwn.*wn.^3.*E,4)*dth;                                                                                                                  % slope = angle water surface makes with flat surface
         ms = sum(ms,3);
-        ms = sqrt(ms);                                                                                                                                  % standard deviation of water surface = sqrt(variance of water surface)
+        %ms = sqrt(ms);                                                                                                                                  % standard deviation of water surface = sqrt(variance of water surface)
         
         if nargout > 3
             mean_slope = ms;

@@ -2,8 +2,13 @@ clc
 clear
 close all
 
-% DEEPWATER WAVES FOR SEDIMENT ENTRAINMENT AT ONTARIO LACUS
-% (to be used as inputs in RUN_wave_entrainment.m)
+% ==============================================================================================
+% This script will create deepwater waves for sediment entrainment at Ontario Lacus
+% to be used as inputs in RUN_wave_entrainment.m
+% Author: Una Schneck (ugschneck@gmail.com)
+% Last modified: 11/2026
+% ==============================================================================================
+
 
 addpath(genpath(fullfile('..','..','planetwaves')))
 addpath(fullfile('..','..','data','Titan','TitanLakes','Bathymetries','bathtub_bathy'))
@@ -118,8 +123,6 @@ for c = 1:numel(lakes)
     
     legend(waveheight_ax,'show','Location','best')
     drawnow
-    
-
-        
+         
 end
 

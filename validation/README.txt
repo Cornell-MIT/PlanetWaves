@@ -8,7 +8,7 @@ TO RUN:
 	>> python3 plot_waves.py
 	 {wind speed: sig wave height}
 	>> add to excel sheet umwm_wind_waveheights.xlsx
-2. Run Earth_LakeSuperior.m to create lakesuperior_run.mat for wind and wave heights for PlanetWaves
+2. Run run_PlanetWaves_LakeSuperior to create mat file for wind and wave heights for PlanetWaves
 3. Fill in values for UMWM and PlanetWaves in umwm_wind_waveheights
 4. Run compare_models.m for the final plot comparing empirical, data, and model results with error estimation
 

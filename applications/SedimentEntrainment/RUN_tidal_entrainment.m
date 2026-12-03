@@ -1,4 +1,4 @@
-clc
+    clc
 clear
 close all
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -486,4 +486,3 @@ function theta = calc_shields_number(rho_s,rho,depth,u,D50,Manning,g)
     u_star = (kappa*abs(u))./log((0.37*depth)./(z0));
     theta = (rho*(u_star.^2))./((rho_s - rho)*g.*D50);
 end
-
