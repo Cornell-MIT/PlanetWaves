@@ -5,6 +5,7 @@
 ## Getting started
 For an example of the model output, run Titan_Ontario_Lacus.m in the applications/WaveModelling folder. This will produce plots of waves and wave spectrum in Ontario Lacus (Titan's largest south polar lake) for winds between 0 and 4 m/s.
 
+
 ## File Tree
 ```
 umwm_titan
@@ -55,13 +56,22 @@ This created non-monotonic behavior for the high wavenumber section of the spect
 the growth of MSS with increasing wind speed. 
 
 ```
-
 ## Citations
 
 2\. [Detelich et al. (2026) Modeling the Seasonality of Wind-Driven Hydrocarbon Waves in Titan's Polar Lakes, Journal of Geophysical Research: Planets](10.1029/2026JE009693)
 
 1\. [Schneck et al. (2026) Modeling Wind‐Driven Waves on Other Planets: Applications to Mars, Titan, and Exoplanets, Journal of Geophysical Research: Planets](10.1029/2025JE009490)
 
+
+
+### Wave Modeling
+Mars (Jezero crater lake)
+<img width="1090" height="772" alt="Mars" src="https://github.com/user-attachments/assets/cbb075eb-8d7a-46ed-9003-74a1d7ca5ce3" />
+Titan (Ontario Lacus, south polar lake of liquid hydrocarbons)
+<img width="1090" height="943" alt="image" src="https://github.com/user-attachments/assets/dfee4c61-b731-4d79-a8f6-332d8b55b734" />
+<img width="1090" height="1328" alt="image" src="https://github.com/user-attachments/assets/d3c38858-2eaf-4f0a-b5c6-4664005bb90e" />
+Titan (Ligeia Mare, north polar lake of liquid hydrocarbons)
+<img width="1090" height="1332" alt="image" src="https://github.com/user-attachments/assets/1b040be6-9d00-44ce-913f-525c963b2cc8" />
 
 
 
